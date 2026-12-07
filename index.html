@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="캘린더 메모">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#e2372b">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>캘린더 메모</title>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 조용하고 빠른 도구. 말 대신 결과로 보여준다.
+   IDEA: 책상 위 탁상달력 옆의 빨간 메모패드 — 적으면 달력 칸으로 옮겨진다.
+   PICTURE: 큰 메모지(입력) 자체, 그 아래 날짜가 크게 매달린 일정 목록.
+   COLOUR and TYPE: 종이 흰색, 먹색 글씨, 시그니처 레드 하나. Gothic A1 + Noto Sans KR.
+   LAYOUT: 한 칼럼, 메모지 위 / 결과 아래, 폭 760px. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f1ec,#17130f);--paper:light-dark(#fffdf9,#221c17);--ink:light-dark(#1d1a17,#f3ede6);
+ --mute:light-dark(#77706a,#a59c93);--line:light-dark(#e6dfd6,#3a322b);--red:#e2372b;--redsoft:light-dark(#fde9e6,#3d1d19);
+ --ok:light-dark(#1f7a4d,#6fd3a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:max(44px,calc(env(safe-area-inset-top) + 16px)) max(4vw,14px,env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
+html,body{-webkit-user-select:none}textarea,.t,.n{-webkit-user-select:text}
+.drag{position:fixed;top:0;left:0;right:0;height:30px;-webkit-app-region:drag}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{font:800 clamp(30px,5vw,42px)/1.05 "Gothic A1",sans-serif;margin:0;letter-spacing:-.02em}
+h1 span{display:inline-block;width:.42em;height:.42em;background:var(--red);border-radius:50%;margin-left:.12em;vertical-align:.08em}
+.conn{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.conn select{font:500 14px "Noto Sans KR",sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;min-height:36px;padding:0 8px}
+.conn button{min-height:36px;font-size:13px;background:var(--red);color:#fff;padding:0 12px}
+.note{background:var(--redsoft);border-radius:14px;padding:12px 16px;margin:0 0 16px;font-size:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.note span{flex:1 1 240px}
+.note button{background:var(--red);color:#fff;min-height:40px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.dot.on{background:var(--ok)}.dot.off{background:var(--red)}
+.pad{background:var(--paper);border-radius:18px;box-shadow:0 1px 0 var(--line),0 18px 40px -24px rgba(60,30,20,.35);overflow:hidden;position:relative}
+.pad::before{content:"";display:block;height:14px;background:var(--red);
+ -webkit-mask:radial-gradient(circle at 12px 14px,transparent 4px,#000 4.5px) 0 0/24px 14px;mask:radial-gradient(circle at 12px 14px,transparent 4px,#000 4.5px) 0 0/24px 14px}
+textarea{display:block;width:100%;min-height:220px;border:0;resize:vertical;background:transparent;color:var(--ink);
+ font:17px/32px "Noto Sans KR",sans-serif;padding:14px 22px 10px;outline:none;
+ background-image:repeating-linear-gradient(transparent 0 31px,var(--line) 31px 32px);background-position:0 13px;background-attachment:local}
+textarea::placeholder{color:var(--mute)}
+.live{padding:0 22px;color:var(--red);font-size:15px;min-height:0}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px 14px 22px;border-top:1px solid var(--line)}
+.bar .sp{flex:1}
+button{font:600 15px "Noto Sans KR",sans-serif;border:0;border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer;color:var(--ink);background:transparent}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 50%,transparent);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.go{background:var(--red);color:#fff;padding:0 20px}
+.mic{width:52px;height:52px;border-radius:50%;background:var(--redsoft);color:var(--red);display:grid;place-items:center;padding:0}
+.mic svg{width:24px;height:24px}
+.mic.rec{background:var(--red);color:#fff;animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(226,55,43,.5)}70%{box-shadow:0 0 0 14px rgba(226,55,43,0)}100%{box-shadow:0 0 0 0 rgba(226,55,43,0)}}
+@media (prefers-reduced-motion:reduce){.mic.rec{animation:none}}
+.ghost{color:var(--mute)}.ghost:hover{color:var(--ink)}
+label.tg{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);cursor:pointer;min-height:44px}
+label.tg input{width:18px;height:18px;accent-color:var(--red)}
+.status{margin:16px 4px 6px;font-size:15px;color:var(--mute);min-height:24px}
+.status.err{color:var(--red)}
+ul.ev{list-style:none;margin:8px 0 0;padding:0}
+.ev li{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:4px 16px;align-items:start;padding:16px 4px;border-bottom:1px solid var(--line)}
+.d{text-align:center;line-height:1}
+.d b{display:block;font:800 34px/1 "Gothic A1",sans-serif}
+.d small{display:block;font-size:13px;color:var(--mute);margin-top:4px;white-space:nowrap}
+.d.today b{color:var(--red)}
+.t{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.m{font-size:14px;color:var(--mute);white-space:nowrap}
+.m .tm{color:var(--ink);font-weight:500}
+.n{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.st{font-size:13px;font-weight:600;white-space:nowrap;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.st .ok{color:var(--ok)}.st .bad{color:var(--red)}.st .wait{color:var(--mute)}
+.st button{min-height:32px;padding:0 10px;font-size:13px;color:var(--mute);border:1px solid var(--line)}
+.st a{color:var(--mute);font-size:13px}
+.empty{padding:28px 4px;color:var(--mute);font-size:15px}
+.empty b{color:var(--ink)}
+.ex{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ex button{border:1px dashed var(--line);font-weight:500;font-size:14px;color:var(--mute);min-height:38px;text-align:left}
+.foot{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.foot button{border:1px solid var(--line);font-size:14px;color:var(--mute)}
+h2{font:700 14px "Noto Sans KR",sans-serif;color:var(--mute);margin:30px 4px 0}
+@media(max-width:600px){.ev li{grid-template-columns:58px minmax(0,1fr)}.d b{font-size:28px}.st{grid-column:2;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px}textarea{min-height:180px}}
+
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:flex;align-items:center;gap:6px;min-height:34px;padding:0 12px 0 9px;border-radius:999px;border:1px solid var(--line);background:var(--paper);font:500 13px "Noto Sans KR",sans-serif;color:var(--ink);cursor:pointer}
+.chip i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.chip[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);background:color-mix(in srgb,var(--c) 12%,var(--paper))}
+.colorbar{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.colorbar>span{font-size:13px;color:var(--mute);flex:none}
+.review{background:var(--paper);border-radius:16px;padding:6px 16px 14px;margin-top:14px;box-shadow:0 1px 0 var(--line)}
+.review h3{font:700 16px "Noto Sans KR",sans-serif;margin:12px 0 2px}
+.review p{margin:0 0 6px;font-size:14px;color:var(--mute)}
+.rv{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.rv:last-of-type{border-bottom:0}
+.rv .when{font-size:13px;color:var(--mute)}
+.rv input{width:100%;font:500 16px "Noto Sans KR",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:42px;padding:0 12px}
+.rv input.need{border-color:var(--red)}
+.rv .t{padding:8px 0}
+.rvbar{display:flex;gap:10px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.ev li{border-left:4px solid var(--c,transparent);padding-left:10px}
+</style>
+</head>
+<body>
+<div class="drag"></div>
+<div class="wrap">
+ <header>
+  <h1>캘린더 메모<span></span></h1>
+  <div class="conn"><i class="dot" id="cdot"></i><span id="ctext">캘린더 확인 중…</span><button id="connect" hidden>캘린더 접근 허용</button></div>
+ </header>
+
+ <div class="colorbar" id="colorbar" hidden><span>색상</span><div class="chips" id="chips" role="group" aria-label="넣을 캘린더 색상"></div></div>
+
+ <div class="pad">
+  <textarea id="memo" placeholder="일정을 붙여넣거나 말하세요. 바로 캘린더에 들어가요.&#10;예) 12/10 오후 3시 치과, 금요일 7시 민지랑 저녁 @성수, 12/20~12/22 부산 여행"></textarea>
+  <div class="live" id="live"></div>
+  <div class="bar">
+   <button class="mic" id="mic" title="음성으로 입력 (⌘D)" aria-label="음성으로 입력" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+   </button>
+   <label class="tg"><input type="checkbox" id="auto" checked>붙여넣거나 말하면 바로 추가</label>
+   <span class="sp"></span>
+   <button class="ghost" id="clear">지우기</button>
+   <button class="go" id="go">캘린더에 추가</button>
+  </div>
+ </div>
+
+ <div class="review" id="setup" hidden>
+  <h3>처음 한 번만: 단축어 추가</h3>
+  <p>iPhone 캘린더에 바로 넣으려면 '캘린더 메모 추가' 단축어가 필요해요. 아래를 눌러 단축어 앱에서 <b>단축어 추가</b>를 누르세요. (Mac에서 추가했다면 iCloud로 이미 들어와 있을 수 있어요.)</p>
+  <div class="rvbar"><a class="go" id="getShortcut" href="%EC%BA%98%EB%A6%B0%EB%8D%94%20%EB%A9%94%EB%AA%A8%20%EC%B6%94%EA%B0%80.shortcut" style="display:inline-flex;align-items:center;text-decoration:none;border-radius:12px;padding:0 18px;min-height:44px">단축어 받기</a><button class="ghost" id="setupDone">추가했어요</button></div>
+ </div>
+ <div class="review" id="review" hidden></div>
+ <div class="status" id="status" role="status" aria-live="polite"></div>
+ <ul class="ev" id="list"></ul>
+ <div class="empty" id="empty">
+  여러 일정을 한 번에 붙여넣어도 하나씩 나눠서 한꺼번에 추가합니다. 시간이 분명하지 않으면 <b>하루 종일</b>, 제목이 없으면 추가하기 전에 물어봐요.
+ </div>
+
+ <h2 id="hh" hidden>최근 추가한 일정</h2>
+ <ul class="ev" id="hist"></ul>
+</div>
+
+<script src="parse.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const memo=$("memo"), list=$("list"), statusEl=$("status"), go=$("go"), mic=$("mic"), live=$("live"), reviewEl=$("review");
+const WD = ["일","월","화","수","목","금","토"];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad2 = n => String(n).padStart(2,"0");
+const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const parseDate = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const addDays = (s, n) => { const d = parseDate(s); d.setDate(d.getDate()+n); return ymd(d); };
+const SHORTCUT = "캘린더 메모 추가";
+const IS_MAC_APP = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native);
+
+// ---------- backends ----------
+// Mac app: native bridge to EventKit. iPhone/web: one .ics file that iOS adds with "모두 추가".
+const pending = new Map(); let seq = 0;
+const native = (cmd, args={}) => new Promise((res, rej) => {
+ const id = ++seq; pending.set(id, {res, rej});
+ window.webkit.messageHandlers.native.postMessage({id, cmd, args});
+});
+window.__native = (id, ok, data) => { const p = pending.get(id); if(!p) return; pending.delete(id); ok ? p.res(data) : p.rej(new Error(String(data))); };
+const handlers = {};
+window.__event = (name, data) => handlers[name]?.(data);
+
+const store = IS_MAC_APP
+ ? { get: k => native("prefGet", {key:k}), set: (k,v) => native("prefSet", {key:k, value:v}).catch(()=>{}) }
+ : { get: async k => { try{ const v = localStorage.getItem("cm."+k); return v == null ? null : JSON.parse(v); }catch(_){ return null; } },
+     set: async (k,v) => { try{ localStorage.setItem("cm."+k, JSON.stringify(v)); }catch(_){} } };
+
+function icsText(evts){
+ const st = d => d.replace(/-/g,""), tm = t => t.replace(":","")+"00";
+ const clean = s => String(s).replace(/([,;\\])/g,"\\$1").replace(/\n/g,"\\n");
+ const stamp = new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+/,"");
+ const L = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//rawfi//calendar-memo//KO","CALSCALE:GREGORIAN","METHOD:PUBLISH"];
+ evts.forEach((e,i) => {
+  L.push("BEGIN:VEVENT", `UID:${Date.now()}-${i}-${Math.random().toString(36).slice(2)}@rawfi.calendar-memo`, `DTSTAMP:${stamp}`, `SUMMARY:${clean(e.title)}`);
+  if(e.allDay) L.push(`DTSTART;VALUE=DATE:${st(e.date)}`, `DTEND;VALUE=DATE:${st(addDays(e.endDate||e.date,1))}`);
+  else { const ed = e.end <= e.start ? addDays(e.date,1) : e.date; L.push(`DTSTART:${st(e.date)}T${tm(e.start)}`, `DTEND:${st(ed)}T${tm(e.end)}`); }
+  if(e.location) L.push(`LOCATION:${clean(e.location)}`);
+  if(e.notes) L.push(`DESCRIPTION:${clean(e.notes)}`);
+  L.push("END:VEVENT");
+ });
+ L.push("END:VCALENDAR"); return L.join("\r\n");
+}
+
+const backend = IS_MAC_APP ? {
+ kind: "mac",
+ calendars: () => native("calendars"),
+ add: evts => native("add", { calendar: calId, events: evts.map(e => ({ title:e.title, date:e.date, endDate:e.endDate, allDay:e.allDay, start:e.start, end:e.end, location:e.location, notes:e.notes, calendar:e.cal || calId })) }),
+ remove: ids => native("remove", { ids }),
+} : {
+ kind: "web",
+ calendars: async () => [],
+ add: async evts => {
+  const fmt = e => e.allDay
+   ? { t: e.title, s: e.date, e: e.endDate || e.date, l: e.location || "", n: e.notes || "" }
+   : { t: e.title, s: `${e.date} ${e.start}`, e: `${e.end <= e.start ? addDays(e.date,1) : e.date} ${e.end}`, l: e.location || "", n: e.notes || "" };
+  const payload = { timed: evts.filter(e => !e.allDay).map(fmt), allday: evts.filter(e => e.allDay).map(fmt), msg: `${evts.length}개 일정을 캘린더에 추가했어요` };
+  location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent(SHORTCUT) + "&input=text&text=" + encodeURIComponent(JSON.stringify(payload));
+  return { calendar: "캘린더", results: evts.map(() => ({ id: "" })) };
+ },
+ remove: async () => { throw new Error("iPhone에서는 캘린더 앱에서 직접 지워주세요."); },
+};
+
+// ---------- state ----------
+let calId = null, cals = [], current = [], busy = false, hist = [], pendingReview = null;
+const calOf = id => cals.find(c => c.id === id);
+const colorOf = id => (calOf(id) || {}).color || "transparent";
+
+function setStatus(t, err){ statusEl.textContent = t; statusEl.classList.toggle("err", !!err); }
+function setConn(state, text){ $("cdot").className = "dot " + (state||""); $("ctext").textContent = text; }
+
+function whenText(e){
+ const d = parseDate(e.date);
+ const day = `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`;
+ if(e.allDay){
+  if(e.endDate && e.endDate !== e.date){ const b=parseDate(e.endDate); return `${day} ~ ${b.getMonth()+1}/${b.getDate()}(${WD[b.getDay()]}) 하루 종일`; }
+  return `${day} 하루 종일`;
+ }
+ return `${day} ${e.start} – ${e.end}`;
+}
+function row(e, i, from){
+ const d = parseDate(e.date), today = ymd(new Date()) === e.date;
+ let st = "";
+ if(e.state==="adding") st = `<span class="wait">추가 중…</span>`;
+ else if(e.state==="added") st = `<span class="ok">✓ ${esc(e.calTitle||"추가됨")}</span>` + (e.id?`<button data-undo="${i}" data-from="${from}">취소</button>`:"");
+ else if(e.state==="failed") st = `<span class="bad">실패</span><button data-retry="${i}" data-from="${from}">다시</button>`;
+ else if(e.state==="removed") st = `<span class="wait">취소됨</span>`;
+ else if(e.state==="sent") st = `<span class="ok">캘린더로 보냄</span>`;
+ const t = e.allDay ? whenText(e).replace(/^\S+\s/,"") : `${e.start} – ${e.end}`;
+ return `<li style="--c:${esc(colorOf(e.cal))}"><div class="d${today?" today":""}"><b>${d.getDate()}</b><small>${d.getMonth()+1}월 ${WD[d.getDay()]}요일</small></div>
+  <div><div class="t">${esc(e.title)}</div><div class="m"><span class="tm">${esc(t)}</span>${e.location?` · ${esc(e.location)}`:""}</div>${e.notes?`<div class="n">${esc(e.notes)}</div>`:""}</div>
+  <div class="st">${st}</div></li>`;
+}
+function render(){
+ list.innerHTML = current.map((e,i)=>row(e,i,"cur")).join("");
+ $("empty").hidden = current.length > 0 || !!pendingReview;
+ const h = hist.filter(e => !current.includes(e)).slice(0, 15);
+ $("hh").hidden = !h.length;
+ $("hist").innerHTML = h.map(e=>row(e, hist.indexOf(e), "hist")).join("");
+}
+function saveHist(){ store.set("hist", JSON.stringify(hist.slice(0,40))); }
+
+function chipsHTML(selected, name){
+ return cals.map(c => `<button type="button" class="chip" data-cal="${esc(c.id)}" data-name="${esc(name)}" aria-pressed="${c.id===selected}" style="--c:${esc(c.color)}"><i></i>${esc(c.title)}</button>`).join("");
+}
+function renderChips(){
+ $("chips").innerHTML = chipsHTML(calId, "main");
+ $("colorbar").hidden = !cals.length;
+ const on = $("chips").querySelector('[aria-pressed=true]');
+ if(on) on.scrollIntoView({block:"nearest", inline:"center"});
+}
+$("chips").onclick = e => {
+ const b = e.target.closest(".chip"); if(!b) return;
+ calId = b.dataset.cal; store.set("calendar", calId); renderChips();
+};
+
+function accessError(err){
+ const m = String(err?.message || err);
+ if(/denied/i.test(m)){
+  setConn("off","캘린더 접근이 꺼져 있어요"); $("connect").hidden = false; $("connect").textContent = "설정에서 켜기";
+  $("connect").onclick = () => native("openPrivacy", {pane:"Privacy_Calendars"});
+  return "시스템 설정 › 개인정보 보호 및 보안 › 캘린더에서 '캘린더 메모'를 '전체 접근'으로 켜주세요.";
+ }
+ return "캘린더에 넣지 못했어요: " + m.slice(0,140);
+}
+
+async function loadCals(){
+ cals = await backend.calendars();
+ if(backend.kind === "web"){
+  setConn("on","iPhone 캘린더");
+  const done = await store.get("shortcutReady");
+  $("setup").hidden = !!done;
+  return true;
+ }
+ if(!calOf(calId)) calId = (cals.find(c => c.isDefault) || cals[0] || {}).id || null;
+ $("connect").hidden = true; renderChips();
+ setConn(cals.length ? "on" : "off", cals.length ? "Apple 캘린더" : "쓸 수 있는 캘린더가 없어요");
+ return backend.kind === "web" || cals.length > 0;
+}
+
+async function addMany(evts){
+ if(!evts.length) return 0;
+ evts.forEach(e => { e.state = "adding"; e.cal = e.cal || calId; }); render();
+ try{
+  if(backend.kind === "mac" && !cals.length) await loadCals();
+  const r = await backend.add(evts);
+  let ok = 0;
+  evts.forEach((e,i) => {
+   const x = r.results?.[i] || {};
+   if(backend.kind === "web"){ e.state = "sent"; ok++; return; }
+   if(x.id){ e.id = x.id; e.calTitle = x.calendar || r.calendar; e.state = "added"; ok++; if(!hist.includes(e)) hist.unshift(e); }
+   else { e.state = "failed"; e.err = x.error; }
+  });
+  saveHist();
+  return ok;
+ }catch(err){
+  evts.forEach(e => { e.state = "failed"; });
+  setStatus(accessError(err), true);
+  return -1;
+ }finally{ render(); }
+}
+
+async function commit(evts){
+ current = evts;
+ const ok = await addMany(current);
+ if(ok < 0) return;
+ const fail = current.length - ok;
+ if(backend.kind === "web") setStatus(`${ok}개 일정을 단축어로 보냈어요. 단축어가 캘린더에 바로 넣어요. (처음 한 번은 캘린더 접근을 허용해주세요)`);
+ else {
+  const names = [...new Set(current.filter(e => e.state==="added").map(e => e.calTitle))].join(", ");
+  setStatus(fail ? `${ok}개 추가, ${fail}개는 넣지 못했어요.` : `${ok}개 일정을 '${names}'에 추가했어요.`, !!fail);
+ }
+ if(!fail) memo.value = "";
+}
+
+// ---------- review: only when a title is missing ----------
+function showReview(evts){
+ pendingReview = evts;
+ const n = evts.filter(e => e.untitled).length;
+ reviewEl.innerHTML = `<h3>제목을 적어주세요</h3><p>${n}개 일정에 제목이 없어요. 적고 나면 ${evts.length}개를 한 번에 추가해요.</p>` +
+  evts.map((e,i) => `<div class="rv"><div class="d"><b>${parseDate(e.date).getDate()}</b><small>${parseDate(e.date).getMonth()+1}월 ${WD[parseDate(e.date).getDay()]}요일</small></div><div>
+   ${e.untitled ? `<input data-i="${i}" placeholder="제목 (예: 치과, 레슨)" enterkeyhint="done" autocomplete="off">` : `<div class="t">${esc(e.title)}</div>`}
+   <div class="when">${esc(whenText(e))}${e.location?` · ${esc(e.location)}`:""}</div>
+   ${cals.length ? `<div class="chips" data-i="${i}">${chipsHTML(e.cal || calId, "ev"+i)}</div>` : ""}
+  </div></div>`).join("") +
+  `<div class="rvbar"><button class="ghost" id="rvCancel">취소</button><button class="go" id="rvAdd">${evts.length}개 추가</button></div>`;
+ reviewEl.hidden = false; current = []; render();
+ setStatus("");
+ const first = reviewEl.querySelector("input"); if(first) first.focus();
+}
+function closeReview(){ pendingReview = null; reviewEl.hidden = true; reviewEl.innerHTML = ""; render(); }
+reviewEl.addEventListener("click", e => {
+ const chip = e.target.closest(".chip");
+ if(chip){ const box = chip.parentElement, i = +box.dataset.i; pendingReview[i].cal = chip.dataset.cal; box.innerHTML = chipsHTML(chip.dataset.cal, "ev"+i); return; }
+ if(e.target.id === "rvCancel"){ closeReview(); setStatus("추가하지 않았어요. 메모는 그대로 있어요."); }
+ if(e.target.id === "rvAdd") submitReview();
+});
+reviewEl.addEventListener("keydown", e => {
+ if(e.key !== "Enter" || e.isComposing) return;
+ e.preventDefault();
+ const inputs = [...reviewEl.querySelectorAll("input")];
+ const idx = inputs.indexOf(e.target);
+ if(idx >= 0 && idx < inputs.length - 1) inputs[idx+1].focus(); else submitReview();
+});
+function submitReview(){
+ let missing = null;
+ reviewEl.querySelectorAll("input").forEach(inp => {
+  const v = inp.value.trim(), e = pendingReview[+inp.dataset.i];
+  inp.classList.toggle("need", !v);
+  if(v){ e.title = v; e.untitled = false; } else if(!missing) missing = inp;
+ });
+ if(missing){ missing.focus(); setStatus("제목이 비어 있는 일정이 있어요.", true); return; }
+ const evts = pendingReview; closeReview(); commit(evts);
+}
+
+async function run(){
+ const text = memo.value.trim();
+ if(!text || busy || pendingReview) return;
+ busy = true; go.disabled = true;
+ try{
+  const evts = SchedParser.parseSchedule(text, new Date()).map(e => ({...e, state:"new", cal: calId}));
+  if(!evts.length){ setStatus("일정을 찾지 못했어요. 날짜(내일, 12/10, 금요일…)를 넣어 다시 적어보세요.", true); current = []; render(); return; }
+  if(evts.some(e => e.untitled)) showReview(evts);   // 제목이 없으면 묻기
+  else await commit(evts);                           // 다 적었으면 바로 추가
+ }finally{ busy=false; go.disabled=false; }
+}
+
+async function onListClick(ev){
+ const b = ev.target.closest("button"); if(!b) return;
+ const arr = b.dataset.from === "hist" ? hist : current;
+ const i = +(b.dataset.retry ?? b.dataset.undo); const e = arr[i]; if(!e) return;
+ if(b.dataset.undo != null){
+  b.disabled = true;
+  try{ await backend.remove([e.id]); e.state="removed"; hist = hist.filter(x=>x!==e); saveHist(); setStatus(`"${e.title}" 일정을 취소했어요.`); }
+  catch(err){ setStatus(accessError(err), true); }
+  render();
+ } else { await addMany([e]); }
+}
+list.onclick = onListClick; $("hist").onclick = onListClick;
+
+go.onclick = run;
+$("setupDone").onclick = () => { store.set("shortcutReady", true); $("setup").hidden = true; setStatus("준비됐어요. 일정을 붙여넣거나 말해보세요."); };
+$("clear").onclick = () => { memo.value=""; current=[]; closeReview(); setStatus(""); memo.focus(); };
+memo.addEventListener("keydown", e => { if(e.key==="Enter" && (e.metaKey||e.ctrlKey)){ e.preventDefault(); run(); } });
+memo.addEventListener("paste", () => { if($("auto").checked) setTimeout(run, 60); });
+$("auto").onchange = () => store.set("auto", $("auto").checked);
+$("connect").onclick = () => loadCals().catch(err => setStatus(accessError(err), true));
+
+// ---------- voice ----------
+let recording = false, base = "";
+const onDictFinal = t => {
+ live.textContent = "";
+ t = (t||"").trim();
+ if(!t){ setStatus(""); return; }
+ memo.value = (base ? base + "\n" : "") + t;
+ if($("auto").checked) run(); else setStatus("");
+};
+const onDictState = s => {
+ recording = s === "listening";
+ mic.classList.toggle("rec", recording);
+ if(recording) setStatus("듣고 있어요… 말을 멈추면 바로 추가해요.");
+};
+let webRec = null;
+function toggleMic(){
+ if(IS_MAC_APP){
+  if(recording){ native("dictStop"); return; }
+  base = memo.value.trim();
+  native("dictStart").catch(err => {
+   const m = String(err.message);
+   if(/speech_denied/.test(m)){ setStatus("시스템 설정 › 개인정보 보호 및 보안 › 음성 인식에서 '캘린더 메모'를 켜주세요.", true); native("openPrivacy", {pane:"Privacy_SpeechRecognition"}); }
+   else if(/mic_denied/.test(m)){ setStatus("시스템 설정 › 개인정보 보호 및 보안 › 마이크에서 '캘린더 메모'를 켜주세요.", true); native("openPrivacy", {pane:"Privacy_Microphone"}); }
+   else setStatus(m, true);
+  });
+  return;
+ }
+ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+ if(!SR) return;
+ if(recording && webRec){ webRec.stop(); return; }
+ base = memo.value.trim();
+ let finalText = "";
+ webRec = new SR(); webRec.lang = "ko-KR"; webRec.interimResults = true; webRec.continuous = false;
+ webRec.onstart = () => onDictState("listening");
+ webRec.onresult = ev => { let t = ""; for(const r of ev.results){ t += r[0].transcript; } live.textContent = t; finalText = t; };
+ webRec.onerror = ev => { setStatus(ev.error === "not-allowed" ? "마이크 사용을 허용해주세요." : "음성 인식이 멈췄어요. 키보드의 마이크로 말해도 돼요.", true); };
+ webRec.onend = () => { onDictState("idle"); onDictFinal(finalText); webRec = null; };
+ try{ webRec.start(); }catch(_){ }
+}
+mic.onclick = toggleMic;
+mic.hidden = !(IS_MAC_APP || window.SpeechRecognition || window.webkitSpeechRecognition);
+document.addEventListener("keydown", e => { if(e.metaKey && e.key.toLowerCase()==="d"){ e.preventDefault(); toggleMic(); } });
+handlers.dictState = onDictState;
+handlers.dictPartial = t => { live.textContent = t; };
+handlers.dictFinal = onDictFinal;
+
+// ---------- start ----------
+render();
+(async () => {
+ try{ hist = JSON.parse(await store.get("hist") || "[]"); }catch(_){ hist = []; }
+ try{ calId = await store.get("calendar"); }catch(_){}
+ try{ const a = await store.get("auto"); if(a === false) $("auto").checked = false; }catch(_){}
+ render();
+ try{ await loadCals(); }catch(err){ setStatus(accessError(err), true); }
+ if(!matchMedia("(pointer:coarse)").matches) memo.focus();
+})();
+}
+</script>
+</body>
+</html>
